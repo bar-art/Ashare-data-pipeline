@@ -8,7 +8,9 @@ from quant_agent.config import Settings
 from quant_agent.data.tushare_source import TushareSource
 
 settings = Settings()
-pro = ts.pro_api(settings.tushare_token.get_secret_value())
+token = settings.tushare_token.get_secret_value()
+pro = ts.pro_api(token)
+pro._DataApi__token = token  # 第三方转发必须有这一行
 if settings.tushare_http_url:
     pro._DataApi__http_url = settings.tushare_http_url
 

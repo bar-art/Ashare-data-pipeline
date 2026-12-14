@@ -36,8 +36,9 @@ class TushareSource:
 
     def _pro(self) -> Any:
         api = importlib.import_module("tushare").pro_api(self.token)
+        # 第三方转发要求同时改写这两个内部属性（tushare SDK 没有公开参数）。
+        api._DataApi__token = self.token
         if self.http_url:
-            # tushare SDK 没有公开的地址参数，只能改写这个内部属性。
             api._DataApi__http_url = self.http_url
         return api
 
