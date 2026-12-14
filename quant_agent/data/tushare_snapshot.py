@@ -108,10 +108,22 @@ def make_plan(
     }
 
 
+def _partial_month(params: dict[str, Any]) -> bool:
+    """查询区间只覆盖到月末之前（快照截止在月中）。"""
+    end = params.get("end_date")
+    if not end:
+        return False
+    day = pd.Timestamp(str(end))
+    return day < day + pd.offsets.MonthEnd(0)
+
+
 def check_result(api: str, frame: pd.DataFrame, params: dict[str, Any]) -> list[str]:
     """返回结果的诊断：空表语义、可能截断、重复键、区间外日期。"""
     problems = []
     if frame.empty:
+        if api == "index_weight" and _partial_month(params):
+            # 权重在月末发布：快照截止日早于月末时，当月还没有权重，这不算缺月。
+            return problems
         if not EMPTY_ALLOWED[api]:
             problems.append(f"{api} 返回空表，该接口不允许为空")
         return problems
@@ -241,7 +253,12 @@ def download(
     fetch(
         "stock_basic",
         "stock_basic.parquet",
-        [{"list_status": status, "fields": STOCK_BASIC_FIELDS} for status in "LDP"],
+        # 按交易所和上市状态分开查询：上市股票已超过 5000 只，单次查询会触发截断检查。
+        [
+            {"exchange": exchange, "list_status": status, "fields": STOCK_BASIC_FIELDS}
+            for exchange in ("SSE", "SZSE", "BSE")
+            for status in "LDP"
+        ],
     )
     months = pd.period_range(start, end, freq="M")
     weights = fetch(

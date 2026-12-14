@@ -24,6 +24,8 @@ def fake_query(calls):
                 "D": [["600001.SH", "邯郸钢铁", "19980122", "20240108"]],
                 "P": [],
             }[params["list_status"]]
+            if params["exchange"] != "SSE":
+                rows = []
             return pd.DataFrame(rows, columns=["ts_code", "name", "list_date", "delist_date"])
         if api == "index_weight":
             # 1 月末权重只在月末发布；月中查询不得看到。
@@ -371,3 +373,12 @@ def test_legacy_snapshot_requires_explicit_offline_migration(snapshot, monkeypat
     TushareSnapshotProvider(root).fetch_daily_bars("600518.SH", date(2024, 1, 2), date(2024, 1, 9))
     with pytest.raises(ValueError, match="不需要迁移"):
         migrate_legacy(root)
+
+
+def test_index_weight_may_be_empty_only_in_a_partial_final_month():
+    from quant_agent.data.tushare_snapshot import check_result
+
+    empty = pd.DataFrame()
+    assert check_result("index_weight", empty, {"start_date": "20261201", "end_date": "20261214"}) == []
+    full = {"start_date": "20261101", "end_date": "20261130"}
+    assert any("不允许为空" in p for p in check_result("index_weight", empty, full))
